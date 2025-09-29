@@ -1,0 +1,64 @@
+name: Build & Release Modpack
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: modpack-${{ github.ref }}
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Bump Tag
+        id: bump
+        uses: anothrNick/github-tag-action@1.75.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_PREFIX: v
+          RELEASE_BRANCHES: main
+          DEFAULT_BUMP: minor
+
+      - name: Replace Version in modrinth.index.json
+        run: |
+          sed -i 's/"versionId": ".*"/"versionId": "${{ steps.bump.outputs.new_tag }}"/' modrinth.index.json
+
+      - name: Generate Metadata
+        id: meta
+        run: |
+          BASE_NAME="aragok-modpack-${{ steps.bump.outputs.new_tag }}"
+          echo "base_name=$BASE_NAME" >> "$GITHUB_OUTPUT"
+          echo "output_name=${BASE_NAME}.mrpack" >> "$GITHUB_OUTPUT"
+
+      - name: Create .mrpack (zip)
+        run: |
+          set -euo pipefail
+          test -f modrinth.index.json || { echo "modrinth.index.json not found at repo root"; exit 1; }
+          zip -r "${{ steps.meta.outputs.output_name }}" . \
+            -x ".git/*" \
+               ".github/*" \
+               "sources/*" \
+               "*.md" \
+               "LICENSE" \
+               "LICENSE.*" \
+               "README*" \
+               "*.psd" "*.xcf" \
+               ".DS_Store"
+
+      - name: Create GitHub Release
+        id: create_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.bump.outputs.new_tag }}
+          generate_release_notes: true
+          files: |
+            ${{ steps.meta.outputs.output_name }}

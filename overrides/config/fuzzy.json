@@ -1,0 +1,10 @@
+{
+  "fuzzySearchCutoff": 0,
+  "fuzzySearchLimit": 100,
+  "clearOnJoin": false,
+  "showScore": true,
+  "enableShiftActions": true,
+  "enableCommandBlockSync": true,
+  "ignoredCommandPrefixes": "",
+  "loadCommandHistory": true
+}
